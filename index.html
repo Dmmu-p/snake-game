@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>🐍 贪吃蛇</title>
     <style>
         * {
@@ -19,6 +19,8 @@
             background: #1a1a2e;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior: none;
         }
 
         .game-wrapper {
@@ -73,6 +75,7 @@
             border-radius: 8px;
             box-shadow: 0 0 40px rgba(233, 69, 96, 0.2), 0 0 80px rgba(15, 52, 96, 0.3);
             background: #0f0f1a;
+            touch-action: none;
         }
 
         .controls {
@@ -81,6 +84,13 @@
             flex-direction: column;
             align-items: center;
             gap: 15px;
+        }
+
+        .controls-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
         }
 
         .btn {
@@ -94,6 +104,7 @@
             cursor: pointer;
             transition: all 0.3s ease;
             letter-spacing: 1px;
+            touch-action: manipulation;
         }
 
         .btn:hover {
@@ -140,6 +151,8 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .dpad-btn:active {
@@ -155,9 +168,9 @@
         .dpad-down { grid-column: 2; grid-row: 3; }
 
         .dpad-center {
-            font-size: 0.7rem;
-            color: #666;
-            cursor: default;
+            font-size: 1.1rem;
+            color: #a0a0b0;
+            cursor: pointer;
         }
 
         .game-over-overlay {
@@ -194,6 +207,106 @@
             margin-bottom: 20px;
         }
 
+        .overlay-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn-menu {
+            background: #16213e;
+            border: 2px solid #0f3460;
+        }
+
+        .btn-menu:hover {
+            background: #0f3460;
+        }
+
+        .start-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.75);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+        }
+
+        .start-box {
+            background: #16213e;
+            padding: 40px 35px;
+            border-radius: 18px;
+            text-align: center;
+            border: 2px solid #0f3460;
+            box-shadow: 0 0 60px rgba(233, 69, 96, 0.25);
+            max-width: 90vw;
+        }
+
+        .start-title {
+            font-size: 2.6rem;
+            color: #e94560;
+            text-shadow: 0 0 20px rgba(233, 69, 96, 0.5);
+            margin-bottom: 8px;
+        }
+
+        .start-subtitle {
+            color: #a0a0b0;
+            font-size: 1rem;
+            margin-bottom: 25px;
+        }
+
+        .difficulty-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .diff-btn {
+            flex: 1;
+            min-width: 90px;
+            padding: 16px 10px;
+            font-size: 1.15rem;
+            font-weight: bold;
+            background: #1a1a2e;
+            border: 2px solid;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .diff-btn .diff-rank {
+            font-size: 0.75rem;
+            font-weight: normal;
+            opacity: 0.75;
+            letter-spacing: 2px;
+        }
+
+        .diff-easy { border-color: #00b894; color: #00b894; }
+        .diff-easy:hover { background: #00b894; color: #1a1a2e; }
+
+        .diff-medium { border-color: #f5c518; color: #f5c518; }
+        .diff-medium:hover { background: #f5c518; color: #1a1a2e; }
+
+        .diff-hard { border-color: #e94560; color: #e94560; }
+        .diff-hard:hover { background: #e94560; color: #fff; }
+
+        .start-highscore {
+            color: #f5c518;
+            font-size: 1rem;
+            font-weight: bold;
+        }
+
         .hidden {
             display: none !important;
         }
@@ -202,6 +315,10 @@
             color: #555;
             font-size: 0.85rem;
             margin-top: 10px;
+        }
+
+        .tip-mobile {
+            display: none;
         }
 
         @media (max-width: 600px) {
@@ -218,8 +335,14 @@
                 padding: 8px 15px;
             }
             canvas {
-                max-width: 95vw;
-                max-height: 50vh;
+                width: min(95vw, 52vh);
+                height: auto;
+            }
+            .tip-desktop {
+                display: none;
+            }
+            .tip-mobile {
+                display: block;
             }
         }
     </style>
@@ -248,18 +371,22 @@
         <canvas id="gameCanvas"></canvas>
 
         <div class="controls">
-            <button class="btn" id="btnPause" onclick="togglePause()">暂停 ⏸</button>
-            <button class="btn" id="btnRestart" onclick="restartGame()">重新开始 🔄</button>
-            <p class="tip">方向键 / WASD 控制移动 | 空格键暂停</p>
+            <div class="controls-buttons">
+                <button class="btn" id="btnPause" onclick="togglePause()">暂停 ⏸</button>
+                <button class="btn" id="btnRestart" onclick="restartGame()">重新开始 🔄</button>
+                <button class="btn btn-menu" onclick="backToMenu()">返回菜单 🏠</button>
+            </div>
+            <p class="tip tip-desktop">方向键 / WASD 控制移动 | 空格键暂停</p>
+            <p class="tip tip-mobile">滑动屏幕或点击方向键控制移动 | 中间键暂停</p>
         </div>
 
         <div class="mobile-controls">
             <div class="dpad">
-                <button class="dpad-btn dpad-up"    ontouchstart="changeDirection('up'); event.preventDefault()">▲</button>
-                <button class="dpad-btn dpad-left"   ontouchstart="changeDirection('left'); event.preventDefault()">◀</button>
-                <button class="dpad-btn dpad-center"></button>
-                <button class="dpad-btn dpad-right"  ontouchstart="changeDirection('right'); event.preventDefault()">▶</button>
-                <button class="dpad-btn dpad-down"   ontouchstart="changeDirection('down'); event.preventDefault()">▼</button>
+                <button type="button" class="dpad-btn dpad-up" data-dir="up">▲</button>
+                <button type="button" class="dpad-btn dpad-left" data-dir="left">◀</button>
+                <button type="button" class="dpad-btn dpad-center" id="dpadCenter">⏸</button>
+                <button type="button" class="dpad-btn dpad-right" data-dir="right">▶</button>
+                <button type="button" class="dpad-btn dpad-down" data-dir="down">▼</button>
             </div>
         </div>
     </div>
@@ -270,7 +397,24 @@
             <h2>游戏结束！</h2>
             <p>最终得分: <strong id="finalScore" style="color:#e94560;">0</strong></p>
             <p id="newHighScore" class="hidden" style="color:#f5c518; font-weight:bold;">🏆 新纪录！</p>
-            <button class="btn" onclick="restartGame()">再来一局 🎮</button>
+            <div class="overlay-buttons">
+                <button class="btn" onclick="restartGame()">再来一局 🎮</button>
+                <button class="btn btn-menu" onclick="backToMenu()">返回菜单 🏠</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start Overlay -->
+    <div class="start-overlay" id="startOverlay">
+        <div class="start-box">
+            <h1 class="start-title">🐍 贪吃蛇</h1>
+            <p class="start-subtitle">选择难度开始游戏</p>
+            <div class="difficulty-buttons">
+                <button type="button" class="diff-btn diff-easy" data-diff="easy">简单<span class="diff-rank">下</span></button>
+                <button type="button" class="diff-btn diff-medium" data-diff="medium">中等<span class="diff-rank">中</span></button>
+                <button type="button" class="diff-btn diff-hard" data-diff="hard">困难<span class="diff-rank">上</span></button>
+            </div>
+            <p class="start-highscore">最高分: <span id="startHighScore">0</span></p>
         </div>
     </div>
 
@@ -295,12 +439,20 @@
         let food = { x: 15, y: 10 };
         let score = 0;
         let highScore = parseInt(localStorage.getItem('snakeHighScore')) || 0;
-        let gameRunning = true;
+        let gameRunning = false;
         let gamePaused = false;
         let gameLoopId = null;
         let speed = 100; // ms per frame
         let particles = [];
         let shakeAmount = 0;
+
+        // Difficulty settings (上=困难, 中=中等, 下=简单)
+        const DIFFICULTIES = {
+            easy:   { label: '简单', speed: 150, minSpeed: 70, accel: 2 },
+            medium: { label: '中等', speed: 100, minSpeed: 45, accel: 1 },
+            hard:   { label: '困难', speed: 70,  minSpeed: 35, accel: 1 },
+        };
+        let currentDifficulty = 'medium';
 
         // DOM elements
         const scoreEl = document.getElementById('score');
@@ -310,9 +462,13 @@
         const finalScoreEl = document.getElementById('finalScore');
         const newHighScoreEl = document.getElementById('newHighScore');
         const btnPause = document.getElementById('btnPause');
+        const dpadCenter = document.getElementById('dpadCenter');
+        const startOverlay = document.getElementById('startOverlay');
+        const startHighScoreEl = document.getElementById('startHighScore');
 
         // Update high score display
         highScoreEl.textContent = highScore;
+        startHighScoreEl.textContent = highScore;
 
         function generateFood() {
             let newFood;
@@ -385,8 +541,11 @@
                 return;
             }
 
-            // Self collision
-            if (snake.some(seg => seg.x === head.x && seg.y === head.y)) {
+            const eating = (head.x === food.x && head.y === food.y);
+
+            // Self collision — when not eating, the tail moves away, so exclude it
+            const body = eating ? snake : snake.slice(0, -1);
+            if (body.some(seg => seg.x === head.x && seg.y === head.y)) {
                 gameOver();
                 return;
             }
@@ -394,13 +553,14 @@
             snake.unshift(head);
 
             // Food collision
-            if (head.x === food.x && head.y === food.y) {
+            if (eating) {
                 score += 10;
                 spawnParticles(food.x, food.y, '#f5c518');
                 food = generateFood();
-                // Speed up slightly
-                if (speed > 45) {
-                    speed -= 1;
+                // Speed up based on difficulty
+                const diff = DIFFICULTIES[currentDifficulty];
+                if (speed > diff.minSpeed) {
+                    speed = Math.max(diff.minSpeed, speed - diff.accel);
                     clearInterval(gameLoopId);
                     gameLoopId = setInterval(gameTick, speed);
                 }
@@ -621,25 +781,37 @@
             const wanted = dirMap[newDir];
             if (!wanted) return;
 
-            // Prevent reversing
-            if (wanted.x === -direction.x && wanted.y === -direction.y) return;
+            // Prevent reversing relative to the queued direction
+            if (wanted.x === -nextDirection.x && wanted.y === -nextDirection.y) return;
 
             nextDirection = wanted;
+        }
+
+        function updatePauseUI() {
+            if (gamePaused) {
+                btnPause.textContent = '继续 ▶';
+                btnPause.classList.add('paused');
+                dpadCenter.textContent = '▶';
+            } else {
+                btnPause.textContent = '暂停 ⏸';
+                btnPause.classList.remove('paused');
+                dpadCenter.textContent = '⏸';
+            }
         }
 
         function togglePause() {
             if (!gameRunning) return;
             gamePaused = !gamePaused;
-            if (gamePaused) {
-                btnPause.textContent = '继续 ▶';
-                btnPause.classList.add('paused');
-            } else {
-                btnPause.textContent = '暂停 ⏸';
-                btnPause.classList.remove('paused');
-            }
+            updatePauseUI();
         }
 
-        function restartGame() {
+        function startGame(difficultyKey) {
+            if (difficultyKey && DIFFICULTIES[difficultyKey]) {
+                currentDifficulty = difficultyKey;
+            }
+            const diff = DIFFICULTIES[currentDifficulty];
+            speed = diff.speed;
+
             clearInterval(gameLoopId);
             snake = [
                 { x: 10, y: 10 },
@@ -649,7 +821,6 @@
             direction = { x: 1, y: 0 };
             nextDirection = { x: 1, y: 0 };
             score = 0;
-            speed = 100;
             gameRunning = true;
             gamePaused = false;
             particles = [];
@@ -657,11 +828,33 @@
             food = generateFood();
             updateUI();
             gameOverOverlay.classList.add('hidden');
+            startOverlay.classList.add('hidden');
             newHighScoreEl.classList.add('hidden');
-            btnPause.textContent = '暂停 ⏸';
-            btnPause.classList.remove('paused');
+            updatePauseUI();
             gameLoopId = setInterval(gameTick, speed);
         }
+
+        function restartGame() {
+            startGame(currentDifficulty);
+        }
+
+        function backToMenu() {
+            clearInterval(gameLoopId);
+            gameRunning = false;
+            gamePaused = false;
+            gameOverOverlay.classList.add('hidden');
+            newHighScoreEl.classList.add('hidden');
+            updatePauseUI();
+            startHighScoreEl.textContent = highScore;
+            startOverlay.classList.remove('hidden');
+        }
+
+        // Difficulty selection
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                startGame(btn.getAttribute('data-diff'));
+            });
+        });
 
         // Keyboard controls
         document.addEventListener('keydown', (e) => {
@@ -689,9 +882,47 @@
             }
         });
 
-        // Start game
-        gameLoopId = setInterval(gameTick, speed);
+        // Mobile dpad controls (pointerdown covers touch + mouse + pen)
+        document.querySelectorAll('.dpad-btn[data-dir]').forEach(btn => {
+            const dir = btn.getAttribute('data-dir');
+            btn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                changeDirection(dir);
+            });
+        });
+
+        dpadCenter.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            togglePause();
+        });
+
+        // Swipe controls on the game canvas
+        let touchStartX = 0;
+        let touchStartY = 0;
+        const SWIPE_THRESHOLD = 24;
+
+        canvas.addEventListener('touchstart', (e) => {
+            const t = e.touches[0];
+            touchStartX = t.clientX;
+            touchStartY = t.clientY;
+        }, { passive: true });
+
+        canvas.addEventListener('touchend', (e) => {
+            const t = e.changedTouches[0];
+            const dx = t.clientX - touchStartX;
+            const dy = t.clientY - touchStartY;
+            if (Math.abs(dx) < SWIPE_THRESHOLD && Math.abs(dy) < SWIPE_THRESHOLD) return;
+            if (Math.abs(dx) > Math.abs(dy)) {
+                changeDirection(dx > 0 ? 'right' : 'left');
+            } else {
+                changeDirection(dy > 0 ? 'down' : 'up');
+            }
+        });
+
+        // Show start screen — game begins when a difficulty is chosen
+        startHighScoreEl.textContent = highScore;
         updateUI();
+        draw();
     </script>
 </body>
 </html>
