@@ -133,15 +133,15 @@
 
         .dpad {
             display: grid;
-            grid-template-columns: 70px 70px 70px;
-            grid-template-rows: 70px 70px 70px;
-            gap: 5px;
+            grid-template-columns: 90px 90px 90px;
+            grid-template-rows: 90px 90px 90px;
+            gap: 6px;
         }
 
         .dpad-btn {
-            width: 70px;
-            height: 70px;
-            font-size: 1.5rem;
+            width: 90px;
+            height: 90px;
+            font-size: 1.9rem;
             background: #16213e;
             color: white;
             border: 2px solid #0f3460;
@@ -168,7 +168,7 @@
         .dpad-down { grid-column: 2; grid-row: 3; }
 
         .dpad-center {
-            font-size: 1.1rem;
+            font-size: 1.3rem;
             color: #a0a0b0;
             cursor: pointer;
         }
@@ -445,6 +445,8 @@
         let speed = 100; // ms per frame
         let particles = [];
         let shakeAmount = 0;
+        let countdownValue = 0;
+        let countdownTimer = null;
 
         // Difficulty settings (上=困难, 中=中等, 下=简单)
         const DIFFICULTIES = {
@@ -724,6 +726,50 @@
             draw();
         }
 
+        function drawCountdownOverlay() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#a0a0b0';
+            ctx.font = 'bold 26px "Segoe UI"';
+            ctx.fillText('准备', canvas.width / 2, canvas.height / 2 - 34);
+
+            ctx.fillStyle = '#e94560';
+            ctx.shadowColor = '#e94560';
+            ctx.shadowBlur = 22;
+            ctx.font = 'bold 100px "Segoe UI"';
+            ctx.fillText(countdownValue, canvas.width / 2, canvas.height / 2 + 46);
+            ctx.shadowBlur = 0;
+            ctx.textAlign = 'start';
+        }
+
+        function renderCountdown() {
+            draw();
+            drawCountdownOverlay();
+        }
+
+        function beginGame() {
+            gameRunning = true;
+            gameLoopId = setInterval(gameTick, speed);
+        }
+
+        function startCountdown() {
+            clearInterval(countdownTimer);
+            countdownValue = 3;
+            renderCountdown();
+            countdownTimer = setInterval(() => {
+                countdownValue--;
+                if (countdownValue <= 0) {
+                    clearInterval(countdownTimer);
+                    countdownTimer = null;
+                    beginGame();
+                } else {
+                    renderCountdown();
+                }
+            }, 1000);
+        }
+
         function updateUI() {
             scoreEl.textContent = score;
             lengthEl.textContent = snake.length;
@@ -813,6 +859,7 @@
             speed = diff.speed;
 
             clearInterval(gameLoopId);
+            clearInterval(countdownTimer);
             snake = [
                 { x: 10, y: 10 },
                 { x: 9, y: 10 },
@@ -821,7 +868,7 @@
             direction = { x: 1, y: 0 };
             nextDirection = { x: 1, y: 0 };
             score = 0;
-            gameRunning = true;
+            gameRunning = false;
             gamePaused = false;
             particles = [];
             shakeAmount = 0;
@@ -831,7 +878,7 @@
             startOverlay.classList.add('hidden');
             newHighScoreEl.classList.add('hidden');
             updatePauseUI();
-            gameLoopId = setInterval(gameTick, speed);
+            startCountdown();
         }
 
         function restartGame() {
@@ -840,6 +887,7 @@
 
         function backToMenu() {
             clearInterval(gameLoopId);
+            clearInterval(countdownTimer);
             gameRunning = false;
             gamePaused = false;
             gameOverOverlay.classList.add('hidden');
